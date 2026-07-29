@@ -125,6 +125,15 @@ Compose starts:
 
 Console collector mode:
 
+The helper script starts the viewer in the background, then runs the collector as
+the only attached container so the live console UI gets the best terminal sizing:
+
+```bash
+./run-from-docker.sh
+```
+
+All-in-one console mode:
+
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.console.yml up --build
 ```
@@ -142,7 +151,7 @@ COLUMNS=$(tput cols) LINES=$(tput lines) \
   docker compose -f docker-compose.yml -f docker-compose.console.yml up --build
 ```
 
-For the best full-width console behavior, run the viewer detached and start the
+The script is equivalent to running the viewer detached and starting the
 collector as the only attached container:
 
 ```bash

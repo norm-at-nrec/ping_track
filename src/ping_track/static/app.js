@@ -44,6 +44,7 @@ let view = { start: 0, end: 1 };
 let fullView = { start: 0, end: 1 };
 let hoverItems = [];
 let drag = null;
+let zoomSelection = null;
 let pendingFetch = null;
 
 function colorFor(ssid) {
@@ -103,6 +104,10 @@ function setCanvasSize() {
   canvas.width = Math.max(320, Math.floor(rect.width * scale));
   canvas.height = Math.max(420, Math.floor(rect.height * scale));
   ctx.setTransform(scale, 0, 0, scale, 0, 0);
+}
+
+function plotBounds(width = canvas.parentElement.clientWidth) {
+  return { left: 70, right: width - 24 };
 }
 
 async function loadMeta() {
@@ -217,10 +222,30 @@ function draw() {
     hoverItems.push({ x, y, kind: "Ping", item });
   }
 
+  drawZoomSelection(width, height, pad);
+
   rangeLabel.textContent = `${formatTime(view.start)} to ${formatTime(view.end)} · ${formatNumber(
     timeline.bucketMs / 1000,
     1
   )}s bins`;
+}
+
+function drawZoomSelection(width, height, pad) {
+  if (!zoomSelection) return;
+  const bounds = plotBounds(width);
+  const x1 = clamp(zoomSelection.startX, bounds.left, bounds.right);
+  const x2 = clamp(zoomSelection.currentX, bounds.left, bounds.right);
+  const left = Math.min(x1, x2);
+  const selectionWidth = Math.abs(x2 - x1);
+  if (selectionWidth < 1) return;
+
+  ctx.save();
+  ctx.fillStyle = "rgba(17, 100, 102, 0.14)";
+  ctx.strokeStyle = "rgba(17, 100, 102, 0.75)";
+  ctx.lineWidth = 1;
+  ctx.fillRect(left, pad.top, selectionWidth, height - pad.top - pad.bottom);
+  ctx.strokeRect(left + 0.5, pad.top + 0.5, selectionWidth, height - pad.top - pad.bottom);
+  ctx.restore();
 }
 
 function renderLegend() {
@@ -394,9 +419,8 @@ function drawShapeOnContext(targetCtx, x, y, color, shape, radius, alpha) {
 
 function zoomAt(clientX, delta) {
   const rect = canvas.getBoundingClientRect();
-  const plotStart = 70;
-  const plotEnd = rect.width - 24;
-  const ratio = Math.min(1, Math.max(0, (clientX - rect.left - plotStart) / (plotEnd - plotStart)));
+  const bounds = plotBounds(rect.width);
+  const ratio = Math.min(1, Math.max(0, (clientX - rect.left - bounds.left) / (bounds.right - bounds.left)));
   const anchor = view.start + ratio * (view.end - view.start);
   const factor = delta < 0 ? 0.78 : 1.28;
   const nextSpan = Math.min(fullView.end - fullView.start, Math.max(10_000, (view.end - view.start) * factor));
@@ -411,6 +435,31 @@ function zoomAt(clientX, delta) {
     start = end - nextSpan;
   }
   view = { start, end };
+  fetchTimeline();
+}
+
+function zoomToSelection(startX, endX) {
+  const rect = canvas.getBoundingClientRect();
+  const bounds = plotBounds(rect.width);
+  const x1 = clamp(startX, bounds.left, bounds.right);
+  const x2 = clamp(endX, bounds.left, bounds.right);
+  if (Math.abs(x2 - x1) < 8) {
+    resetZoom();
+    return;
+  }
+
+  const startRatio = (Math.min(x1, x2) - bounds.left) / (bounds.right - bounds.left);
+  const endRatio = (Math.max(x1, x2) - bounds.left) / (bounds.right - bounds.left);
+  const span = view.end - view.start;
+  view = {
+    start: view.start + startRatio * span,
+    end: view.start + endRatio * span,
+  };
+  fetchTimeline();
+}
+
+function resetZoom() {
+  view = { ...fullView };
   fetchTimeline();
 }
 
@@ -429,6 +478,10 @@ function panBy(px) {
     start = end - span;
   }
   view = { start, end };
+}
+
+function clamp(value, min, max) {
+  return Math.min(max, Math.max(min, value));
 }
 
 function showTooltip(event) {
@@ -480,27 +533,54 @@ canvas.addEventListener("wheel", (event) => {
 });
 
 canvas.addEventListener("pointerdown", (event) => {
-  drag = { x: event.clientX, moved: false };
+  event.preventDefault();
+  const rect = canvas.getBoundingClientRect();
+  const x = event.clientX - rect.left;
+  if (event.button === 2) {
+    drag = { mode: "zoom", x, moved: false };
+    zoomSelection = { startX: x, currentX: x };
+    tooltip.style.display = "none";
+    canvas.classList.add("selecting");
+  } else {
+    drag = { mode: "pan", x: event.clientX, moved: false };
+    canvas.classList.add("dragging");
+  }
   canvas.setPointerCapture(event.pointerId);
-  canvas.classList.add("dragging");
 });
 
 canvas.addEventListener("pointermove", (event) => {
   if (drag) {
-    const dx = event.clientX - drag.x;
-    if (Math.abs(dx) > 1) {
-      panBy(dx);
-      drag.x = event.clientX;
-      drag.moved = true;
+    if (drag.mode === "zoom") {
+      const rect = canvas.getBoundingClientRect();
+      const x = event.clientX - rect.left;
+      zoomSelection.currentX = x;
+      drag.moved = Math.abs(x - drag.x) > 7;
       draw();
+    } else {
+      const dx = event.clientX - drag.x;
+      if (Math.abs(dx) > 1) {
+        panBy(dx);
+        drag.x = event.clientX;
+        drag.moved = true;
+        draw();
+      }
     }
     return;
   }
   showTooltip(event);
 });
 
-canvas.addEventListener("pointerup", () => {
-  if (drag?.moved) fetchTimeline();
+canvas.addEventListener("pointerup", (event) => {
+  if (drag?.mode === "zoom") {
+    const rect = canvas.getBoundingClientRect();
+    const endX = event.clientX - rect.left;
+    const startX = drag.x;
+    zoomSelection = null;
+    canvas.classList.remove("selecting");
+    zoomToSelection(startX, endX);
+  } else if (drag?.moved) {
+    fetchTimeline();
+  }
   drag = null;
   canvas.classList.remove("dragging");
 });
@@ -509,12 +589,22 @@ canvas.addEventListener("pointerleave", () => {
   tooltip.style.display = "none";
 });
 
+canvas.addEventListener("pointercancel", () => {
+  drag = null;
+  zoomSelection = null;
+  canvas.classList.remove("dragging", "selecting");
+  draw();
+});
+
+canvas.addEventListener("contextmenu", (event) => {
+  event.preventDefault();
+});
+
 metricSelect.addEventListener("change", fetchTimeline);
 targetSelect.addEventListener("change", fetchTimeline);
 
 resetButton.addEventListener("click", () => {
-  view = { ...fullView };
-  fetchTimeline();
+  resetZoom();
 });
 
 reloadButton.addEventListener("click", async () => {

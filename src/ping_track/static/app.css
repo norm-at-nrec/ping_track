@@ -25,7 +25,7 @@ body {
   min-height: 100vh;
   padding: 24px;
   display: grid;
-  grid-template-rows: auto auto minmax(420px, 1fr) auto;
+  grid-template-rows: auto auto minmax(420px, 1fr) auto auto;
   gap: 16px;
 }
 
@@ -132,15 +132,19 @@ select:hover {
   overflow: hidden;
 }
 
-canvas {
+#timeline {
   width: 100%;
   height: 100%;
   display: block;
   cursor: grab;
 }
 
-canvas.dragging {
+#timeline.dragging {
   cursor: grabbing;
+}
+
+#timeline.selecting {
+  cursor: col-resize;
 }
 
 #tooltip {
@@ -188,6 +192,18 @@ canvas.dragging {
 .legend-label {
   color: var(--ink);
   font-weight: 700;
+}
+
+.interaction-hints {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.interaction-hints span {
+  white-space: nowrap;
 }
 
 @media (max-width: 760px) {
