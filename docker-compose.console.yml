@@ -1,0 +1,27 @@
+services:
+  collector:
+    command:
+      - /bin/sh
+      - -c
+      - >
+        exec script -qfec
+        'stty cols "$${COLUMNS:-160}" rows "$${LINES:-40}";
+        ping-track --config /app/config.json'
+        /dev/null
+    environment:
+      COLUMNS: "${COLUMNS:-160}"
+      LINES: "${LINES:-40}"
+    stdin_open: true
+    tty: true
+
+  viewer:
+    command:
+      - /bin/sh
+      - -c
+      - >
+        exec ping-track-viewer
+        --host 0.0.0.0
+        --port 5000
+        --ping-csv /app/data/ping_times.csv
+        --wifi-csv /app/data/wifi_stats.csv
+        >/dev/null 2>&1

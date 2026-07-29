@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Ping Track Timeline</title>
+    <link rel="stylesheet" href="/static/app.css">
+  </head>
+  <body>
+    <main class="shell">
+      <header class="topbar">
+        <div>
+          <h1>Ping Track</h1>
+          <p id="range-label">Loading telemetry...</p>
+        </div>
+        <div class="controls">
+          <label>
+            Link quality
+            <select id="metric-select"></select>
+          </label>
+          <label>
+            Target IPs
+            <select id="target-select" multiple></select>
+          </label>
+          <button id="reset-button" type="button">Reset</button>
+          <button id="reload-button" type="button">Reload CSVs</button>
+        </div>
+      </header>
+
+      <section class="summary" aria-label="Telemetry summary">
+        <div>
+          <span>Ping rows</span>
+          <strong id="ping-count">-</strong>
+        </div>
+        <div>
+          <span>Wi-Fi rows</span>
+          <strong id="wifi-count">-</strong>
+        </div>
+        <div>
+          <span>SSIDs</span>
+          <strong id="ssid-count">-</strong>
+        </div>
+      </section>
+
+      <section class="chart-wrap">
+        <canvas id="timeline" aria-label="Zoomable ping and Wi-Fi timeline"></canvas>
+        <div id="tooltip" role="status"></div>
+      </section>
+
+      <footer class="legend" id="legend"></footer>
+    </main>
+    <script src="/static/app.js"></script>
+  </body>
+</html>

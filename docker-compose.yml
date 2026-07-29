@@ -1,0 +1,36 @@
+services:
+  collector:
+    build: .
+    image: ping-track:local
+    command: ["ping-track", "--config", "/app/config.json", "--headless"]
+    network_mode: host
+    cap_add:
+      - NET_RAW
+      - NET_ADMIN
+    volumes:
+      - ./config.json:/app/config.json:ro
+      - ping-track-data:/app/data
+      - /sys/class/net:/sys/class/net:ro
+    restart: unless-stopped
+
+  viewer:
+    build: .
+    image: ping-track:local
+    command:
+      - ping-track-viewer
+      - --host
+      - 0.0.0.0
+      - --port
+      - "5000"
+      - --ping-csv
+      - /app/data/ping_times.csv
+      - --wifi-csv
+      - /app/data/wifi_stats.csv
+    ports:
+      - "5000:5000"
+    volumes:
+      - ping-track-data:/app/data:ro
+    restart: unless-stopped
+
+volumes:
+  ping-track-data:
